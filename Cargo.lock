@@ -131,7 +131,7 @@ dependencies = [
 
 [[package]]
 name = "hazard3-ssd1306"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "embassy-sync",
  "embassy-time",

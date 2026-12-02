@@ -2,7 +2,7 @@
 [package]
 edition = "2024"
 name = "hazard3-ssd1306"
-version = "0.8.0"
+version = "0.8.1"
 authors = ["Jorge Andre Castro <georgeandrec@gmail.com>"]
 build = false
 autolib = false
@@ -10,7 +10,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "Async no_std SSD1306 I2C driver for Hazard3 async on RISC-V or Embassy on ARM."
+description = "Async no_std SSD1306 I2C driver for RISC-V or Embassy on ARM."
 documentation = "https://docs.rs/hazard3-ssd1306"
 readme = "README.md"
 keywords = ["hazard3", "ssd1306", "oled", "no-std", "hardware-support"]
