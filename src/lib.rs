@@ -13,12 +13,21 @@
 //!
 //! Asynchronous `no_std` driver for the SSD1306 128x64 OLED display over I2C.
 //!
-//! Supports two Hazard3 time backends:
+//! Select one of two mutually exclusive backends:
 //!
-//! - `time-upstream`: Official Embassy time backend (ARM/Cortex-M).
-//! - `time-riscv`: RISC-V backend from the Hazard3 fork.
+//! - `riscv` (default): Hazard3 async time and synchronization dependencies
+//!   for RISC-V.
+//! - `arm`: Embassy time and synchronization dependencies for ARM/Cortex-M.
 //!
-//! Select exactly one backend through Cargo features.
+//! For Embassy, disable default features and select `arm`:
+//!
+//! ```toml
+//! hazard3-ssd1306 = { version = "0.8", default-features = false, features = ["arm"] }
+//! ```
+//!
+//! Do not enable features from both backend families, including their individual
+//! `time-*` and `sync-*` features. A time feature is required. The application
+//! must provide the selected framework's time driver.
 //!
 //! The crate is organized into independent layers:
 //!
@@ -28,7 +37,7 @@
 //! | [`font`]        | 5x7 font, glyph indices, ASCII-to-glyph mapping  |
 //! | [`framebuffer`] | 1024-byte RAM buffer + `draw_pixel`              |
 //! | `graphics`      | Primitives: lines, rectangles, bitmaps           |
-//! | `text`          | `draw_char`, `draw_str`, `draw_i16`              |
+//! | `text`          | `draw_char`, `draw_str`, `draw_text`, `draw_i16` |
 //! | [`driver`]      | `Ssd1306<I>`: I2C init + flush                   |
 //!
 //! All drawing methods are implemented on [`FrameBuffer`]; [`Ssd1306`]
@@ -37,35 +46,31 @@
 //! # Example
 //!
 //! ```rust,no_run
-//! use embassy_ssd1306::Ssd1306;
+//! use hazard3_ssd1306::Ssd1306;
+//! use embedded_hal_async::i2c::I2c;
 //!
-//! let mut oled = Ssd1306::new(i2c, 0x3C);
-//! oled.init().await.unwrap();
+//! async fn display<I: I2c>(i2c: I) -> Result<(), I::Error> {
+//!     let mut oled = Ssd1306::new(i2c, 0x3C);
+//!     oled.init().await?;
 //!
-//! oled.draw_rect(0, 0, 128, 64, true);
-//! oled.draw_i16(0, 0, -1234);
-//! oled.flush().await.unwrap();
+//!     oled.draw_rect(0, 0, 128, 64, true);
+//!     oled.draw_i16(0, 0, -1234);
+//!     oled.flush().await
+//! }
 //! ```
 
 // ============================================================
-// EMBASSY TIME BACKEND SELECTION
+// BACKEND SELECTION
 // ============================================================
 
-// RISC-V: expose Hazard3 time under the standard crate name.
-#[cfg(feature = "time-riscv")]
-extern crate embassy_time_riscv as embassy_time;
+#[cfg(all(
+    any(feature = "time-riscv", feature = "sync-riscv"),
+    any(feature = "time-arm", feature = "sync-arm")
+))]
+compile_error!("Hazard3 RISC-V and Embassy ARM features are mutually exclusive; disable default features when selecting ARM.");
 
-// Prevent selecting both backends simultaneously.
-#[cfg(all(feature = "time-upstream", feature = "time-riscv"))]
-compile_error!(
-    "Features \"time-upstream\" and \"time-riscv\" are mutually exclusive."
-);
-
-// Require exactly one backend.
-#[cfg(not(any(feature = "time-upstream", feature = "time-riscv")))]
-compile_error!(
-    "Select one Hazard3 time backend: \"time-upstream\" or \"time-riscv\"."
-);
+#[cfg(not(any(feature = "time-riscv", feature = "time-arm")))]
+compile_error!("Select a time backend: enable \"riscv\" or \"arm\" (or the corresponding \"time-*\" feature).");
 
 // ============================================================
 // DISPLAY CONSTANTS
@@ -85,6 +90,7 @@ pub const PAGES: usize = SCREEN_HEIGHT / 8;
 // ============================================================
 
 pub mod command;
+#[cfg(any(feature = "time-riscv", feature = "time-arm"))]
 pub mod driver;
 pub mod font;
 pub mod framebuffer;
@@ -96,5 +102,6 @@ mod text;
 // PUBLIC API
 // ============================================================
 
+#[cfg(any(feature = "time-riscv", feature = "time-arm"))]
 pub use driver::Ssd1306;
 pub use framebuffer::FrameBuffer;

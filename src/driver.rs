@@ -1,8 +1,13 @@
 //! I2C driver: controller initialization and framebuffer transfer.
 
+#[cfg(feature = "time-riscv")]
+use hazard3_time::Timer;
+
+#[cfg(all(feature = "time-arm", not(feature = "time-riscv")))]
+use embassy_time::Timer;
+
 use core::ops::{Deref, DerefMut};
 
-use embassy_time::Timer;
 use embedded_hal_async::i2c::I2c;
 
 use crate::command::*;

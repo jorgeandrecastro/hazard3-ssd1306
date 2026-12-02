@@ -7,6 +7,21 @@ resources of microcontrollers (RAM/Flash).
 All notable changes to `hazard3-ssd1306` are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.8.0]
+
+### Changed
+- Select the Hazard3 async RISC-V backend by default with `riscv`, or the
+  Embassy ARM backend with `arm` and default features disabled.
+- Updated the time and synchronization dependencies for both backend families.
+- Renamed the Rust library from `embassy_ssd1306` to `hazard3_ssd1306`;
+  update imports when upgrading.
+- Documented that the driver is not limited to the Pico 2's Hazard3 core.
+
+### Fixed
+- Fixed timer imports for both backend configurations.
+- Reject mixed Hazard3 and Embassy features, including individual time and
+  synchronization features, and require a time backend.
+
 ## [0.7.4]
 
 - Readme fix and cargo toml fix.

@@ -4,10 +4,11 @@
 
 # hazard3-ssd1306
 
-Asynchronous `no_std` driver for the SSD1306 128x64 OLED display over I2C, tested on the Pico 2 (RP2350) and Pico (RP2040).
-Optimized for the `hazard3` executor.
-This project is based on [Hazard3](https://github.com/jorgeandrecastro/Hazard3),
-a modern async embedded framework for Rust and RISC-V.
+Asynchronous `no_std` driver for the SSD1306 128x64 OLED display over I2C.
+It supports the [Hazard3 async project](https://github.com/jorgeandrecastro/Hazard3)
+on RISC-V and Embassy on ARM/Cortex-M. It is not limited to the Hazard3 core
+in the Raspberry Pi Pico 2. The driver has been tested on the Pico 2 (RP2350)
+and Pico (RP2040).
 
 It provides a 1024-byte RAM framebuffer with graphics primitives
 (pixels, lines, rectangles, bitmaps), text and numbers (5x7 font), and an
@@ -32,47 +33,55 @@ optimized page-by-page I2C flush (pages 0 through 7).
 - Other uppercase Greek letters (`Π`, `Λ`, `Θ`, `Φ`...) are not currently supported.
 
 
-## Architecture and Hazard3 time backend
+## Backend selection
 
-The driver supports ARM/Cortex-M and RISC-V targets. Select the Hazard3 time
-backend that matches your target:
+Choose one backend family for your application:
 
-| Target family | Cargo feature | Backend |
+| Target family | Cargo feature | Time and synchronization dependencies |
 |---|---|---|
-| ARM / Cortex-M | `time-upstream` (default) | Official `embassy-time` |
-| RISC-V | `time-riscv` | `hazard3-time` |
+| RISC-V | `riscv` (default) | `hazard3-time`, `hazard3-time-driver`, `hazard3-sync` |
+| ARM / Cortex-M | `arm` | `embassy-time`, `embassy-sync` |
 
-For ARM / Cortex-M, the default dependency configuration is sufficient:
-
-```toml
-[dependencies]
-hazard3-ssd1306 = "0.7"
-```
-
-For RISC-V, disable the default backend and enable `time-riscv`:
+For Hazard3 async on RISC-V, use the default configuration:
 
 ```toml
 [dependencies]
-hazard3-ssd1306 = { version = "0.7", default-features = false, features = ["time-riscv"] }
+hazard3-ssd1306 = "0.8"
 ```
 
-Exactly one time backend must be enabled. For example, check an ARM build with:
+For Embassy on ARM, disable the default RISC-V features and enable `arm`:
+
+```toml
+[dependencies]
+hazard3-ssd1306 = { version = "0.8", default-features = false, features = ["arm"] }
+```
+
+The `riscv` and `arm` features include the respective `time-riscv` /
+`sync-riscv` and `time-arm` / `sync-arm` features. At least one time feature
+is required. Features from the two families cannot be combined, including
+individual time and synchronization features. Cargo features are additive, so
+ensure no other dependency enables the default RISC-V features when using ARM.
+The application must provide a time driver for the selected framework and an
+I2C implementation of `embedded-hal-async`.
+
+For example, check an ARM build with:
 
 ```sh
-cargo check --target thumbv7em-none-eabihf
+cargo check --target thumbv7em-none-eabihf --no-default-features --features arm
 ```
 
 And a RISC-V build with:
 
 ```sh
-cargo check --target riscv32imac-unknown-none-elf \
-  --no-default-features --features time-riscv
+cargo check --target riscv32imac-unknown-none-elf
 ```
+
+The Rust library name is `hazard3_ssd1306` for both backends.
 
 ## Quick start
 
 ```rust
-use embassy_ssd1306::Ssd1306;
+use hazard3_ssd1306::Ssd1306;
 
 let mut oled = Ssd1306::new(i2c, 0x3C);
 oled.init().await.unwrap();
@@ -87,7 +96,7 @@ oled.flush().await.unwrap();
 ### Text, numbers, and symbols
 
 ```rust
-use embassy_ssd1306::Ssd1306;
+use hazard3_ssd1306::Ssd1306;
 
 let mut oled = Ssd1306::new(i2c, 0x3C);
 oled.init().await.unwrap();
@@ -113,47 +122,6 @@ oled.draw_text(0, 6, "x≠0 → √x ≈ ∞");
 oled.draw_rect(0, 0, 128, 64, true);
 
 oled.flush().await.unwrap();
-```
-
-### Pico (RP2040): square roots
-
-```rust
-use embassy_ssd1306::font;
-
-// OLED initialization
-if let Ok(_) = oled.init().await {
-    oled.clear();
-    oled.draw_rect(0, 0, 127, 63, true);
-    let _ = oled.flush().await;
-    Timer::after_millis(500).await;
-}
-
-// Display square root calculations
-let calculations = [4, 16, 25, 23];
-let mut idx = 0;
-
-loop {
-    oled.clear();
-    oled.draw_rect(0, 0, 127, 63, true);
-
-    let n = calculations[idx];
-    let res_q15 = sqrt(n);
-    let res_human = (res_q15 as i32 * 181 + 16384) / 32768;
-
-    // Labels
-    oled.draw_str(10, 1, b"sqrt");
-    oled.draw_str(65, 1, b"Result");
-
-    // Number and result
-    let next_x = oled.draw_i16(10, 3, n as i16);
-    oled.draw_char(next_x + 5, 3, font::DOT);
-    oled.draw_i16(80, 3, res_human as i16);
-
-    let _ = oled.flush().await;
-
-    idx = (idx + 1) % calculations.len();
-    Timer::after_secs(1).await;
-}
 ```
 
 ## Features
@@ -186,10 +154,7 @@ to it, so `oled.draw_rect(...)` works directly.
 This project follows a pragmatic approach: each update adds useful functionality
 while minimizing memory usage on the microcontroller.
 
-**v0.7.4**: Readme fix and cargo toml fix.
-
-**v0.7.3**: RISC-V support now uses the published `hazard3-time` and
-`hazard3-time-driver` crates from crates.io, instead of a local Cargo patch.
+**v0.8.0**: Select either Hazard3 async on RISC-V (default) or Embassy on ARM.
 
 The full changelog for all versions is available in 👉 [CHANGELOG.md](CHANGELOG.md).
 

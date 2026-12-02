@@ -2,7 +2,7 @@
 [package]
 edition = "2024"
 name = "hazard3-ssd1306"
-version = "0.7.5"
+version = "0.8.0"
 authors = ["Jorge Andre Castro <georgeandrec@gmail.com>"]
 build = false
 autolib = false
@@ -10,7 +10,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "Async no_std driver for the SSD1306 OLED display over I2C, based on the Hazard3-async project."
+description = "Async no_std SSD1306 I2C driver for Hazard3 async on RISC-V or Embassy on ARM."
 documentation = "https://docs.rs/hazard3-ssd1306"
 readme = "README.md"
 keywords = ["hazard3", "ssd1306", "oled", "no-std", "hardware-support"]
@@ -19,16 +19,20 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/jorgeandrecastro/hazard3-ssd1306"
 
 [lib]
-name = "embassy_ssd1306"
+name = "hazard3_ssd1306"
 path = "src/lib.rs"
-
 [features]
-# ARM / Cortex-M: official Embassy backend
-default = ["time-upstream"]
-time-upstream = ["dep:embassy-time"]
+default = ["riscv"]
 
-# RP2350 Hazard3 RISC-V
-time-riscv = ["dep:hazard3-time"]
+# Hazard3 async for RISC-V
+riscv = ["time-riscv", "sync-riscv"]
+time-riscv = ["dep:hazard3-time", "dep:hazard3-time-driver"]
+sync-riscv = ["dep:hazard3-sync"]
+
+# Embassy for ARM
+arm = ["time-arm", "sync-arm"]
+time-arm = ["dep:embassy-time"]
+sync-arm = ["dep:embassy-sync"]
 
 [dependencies]
 embedded-hal-async = "1.0"
@@ -39,16 +43,31 @@ embassy-time = {
     default-features = false
 }
 
-hazard3-time = {
+hazard3-time= {
     package = "hazard3-time",
-    version = "0.1",
+    version = "0.5",
     optional = true,
     default-features = false
 }
 
-hazard3-time-driver = {
-    package = "hazard3-time-driver",
-    version = "0.1",
+hazard3-time-driver= {
+    version = "0.3",
     optional = true,
     default-features = false
 }
+
+embassy-sync = {
+    version = "0.8",
+    optional = true,
+    default-features = false
+}
+
+hazard3-sync= {
+    package = "hazard3-sync",
+    version = "0.3",
+    optional = true,
+    default-features = false
+}
+
+
+embedded-hal = "1.0.0"
