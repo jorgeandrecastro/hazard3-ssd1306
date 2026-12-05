@@ -2,7 +2,7 @@
 [package]
 edition = "2024"
 name = "hazard3-ssd1306"
-version = "0.8.1"
+version = "0.8.2"
 authors = ["Jorge Andre Castro <georgeandrec@gmail.com>"]
 build = false
 autolib = false
@@ -71,3 +71,10 @@ hazard3-sync= {
 
 
 embedded-hal = "1.0.0"
+
+[profile.release]
+opt-level     = "z"
+lto           = true
+codegen-units = 1
+panic         = "abort"
+strip         = true
